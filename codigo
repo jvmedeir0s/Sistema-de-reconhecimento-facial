@@ -1,0 +1,104 @@
+!pip install tensorflow opencv-python-headless mtcnn scikit-learn matplotlib
+import cv2
+import mtcnn
+from matplotlib import pyplot as plt
+
+# Carrega a imagem de teste (substitua 'sua_imagem.jpg' pelo nome do seu arquivo)
+try:
+    img = cv2.imread('sua_imagem.jpg')
+    img_rgb = cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
+except:
+    print("Erro: Verifique se o nome e o caminho da imagem estão corretos.")
+    img_rgb = plt.imread('https://thispersondoesnotexist.com/')
+
+detector = mtcnn.MTCNN()
+
+faces = detector.detect_faces(img_rgb)
+
+for face in faces:
+    x, y, width, height = face['box']
+    cv2.rectangle(img_rgb, (x, y), (x + width, y + height), (0, 255, 0), 2) # Cor verde, espessura 2
+
+plt.figure(figsize=(10, 8))
+plt.imshow(img_rgb)
+plt.axis('off')
+plt.show()
+
+for i, face in enumerate(faces):
+    print(f"Face {i+1}: {face['box']}, Confiança: {face['confidence']:.2f}")
+
+ # Crie uma estrutura de pastas no seu Google Drive (e monte-o no Colab) ou diretamente no ambiente do Colab:
+
+img = cv2.imread (https://drive.google.com/file/d/1ZQNkfvM3ELJtLQ7kbINEBEkTvLFJTDi4/view?usp=drive_link)
+   faces = detector.detect_faces(img)
+  if len(faces) > 0:
+      x, y, width, height = faces[0]['box']
+      rosto_recortado = img[y:y+height, x:x+width]
+      rosto_redimensionado = cv2.resize(rosto_recortado, (160, 160))
+      cv2.imwrite(caminho_para_salvar_rosto, rosto_redimensionado)
+
+# (Código para o processamento - você precisa adaptar os caminhos)
+#   img = cv2.imread(caminho_da_imagem)
+#   faces = detector.detect_faces(img)
+#   if len(faces) > 0:
+#       x, y, width, height = faces[0]['box']
+#       rosto_recortado = img[y:y+height, x:x+width]
+#       rosto_redimensionado = cv2.resize(rosto_recortado, (160, 160))
+#       cv2.imwrite(caminho_para_salvar_rosto, rosto_redimensionado)
+
+import tensorflow as tf
+from tensorflow.keras.models import load_model, Sequential
+from tensorflow.keras.layers import Dense
+from sklearn.preprocessing import LabelEncoder
+from sklearn.model_selection import train_test_split
+from sklearn.svm import SVC
+import numpy as np
+
+from keras_facenet import FaceNet
+embedder = FaceNet()
+
+X_embeddings = embedder.embeddings(X)
+
+encoder = LabelEncoder()
+y_encoded = encoder.fit_transform(y)
+
+X_train, X_test, y_train, y_test = train_test_split(X_embeddings, y_encoded, test_size=0.2, random_state=42)
+
+model_classifier = SVC(kernel='linear', probability=True)
+model_classifier.fit(X_train, y_train)
+
+accuracy = model_classifier.score(X_test, y_test)
+print(f"Acurácia do classificador: {accuracy * 100:.2f}%")
+
+# Carregue o classificador e o encoder que você salvou
+# model_classifier = load('meu_classificador.joblib')
+# encoder = load('meu_encoder.joblib')
+
+img_teste_final = cv2.imread('imagem_final_teste.jpg')
+img_teste_rgb = cv2.cvtColor(img_teste_final, cv2.COLOR_BGR2RGB)
+
+faces_detectadas = detector.detect_faces(img_teste_rgb)
+
+for face in faces_detectadas:
+    x, y, width, height = face['box']
+
+    rosto = img_teste_rgb[y:y+height, x:x+width]
+    rosto = cv2.resize(rosto, (160, 160))
+    rosto_array = np.asarray(rosto)
+
+    embedding = embedder.embeddings([rosto_array])[0]
+
+    embedding_para_predicao = np.expand_dims(embedding, axis=0)
+    prediction_id = model_classifier.predict(embedding_para_predicao)[0]
+    prediction_prob = model_classifier.predict_proba(embedding_para_predicao)[0]
+
+    nome_predito = encoder.inverse_transform([prediction_id])[0]
+    confianca = max(prediction_prob) * 100
+
+    texto = f"{nome_predito} ({confianca:.2f}%)"
+
+    cv2.rectangle(img_teste_final, (x, y), (x + width, y + height), (0, 255, 0), 2)
+    cv2.putText(img_teste_final, texto, (x, y - 10), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (0, 255, 0), 2)
+
+plt.imshow(cv2.cvtColor(img_teste_final, cv2.COLOR_BGR2RGB))
+plt.show()
